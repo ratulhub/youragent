@@ -1,0 +1,199 @@
+digraph TRISHA {
+  rankdir=LR;
+  node [fontname="Segoe UI", shape=box, style="filled,rounded", fontsize=10];
+  edge [fontname="Segoe UI", fontsize=8, color="#718096"];
+
+  subgraph cluster_root {
+    label="ROOT";
+    style=filled; color="#f7fafc";
+    "main" [label="main", fillcolor="#feb2b2"];
+    "setup" [label="setup", fillcolor="#feb2b2"];
+    "ui" [label="ui", fillcolor="#feb2b2"];
+  }
+  subgraph cluster_actions {
+    label="ACTIONS";
+    style=filled; color="#f7fafc";
+    "actions.agent_task" [label="agent_task ★", fillcolor="#bee3f8"];
+    "actions.background_monitor" [label="background_monitor", fillcolor="#bee3f8"];
+    "actions.browser_control" [label="browser_control ★", fillcolor="#bee3f8"];
+    "actions.code_helper" [label="code_helper ★", fillcolor="#bee3f8"];
+    "actions.computer_control" [label="computer_control ★", fillcolor="#bee3f8"];
+    "actions.computer_settings" [label="computer_settings ★", fillcolor="#bee3f8"];
+    "actions.desktop" [label="desktop ★", fillcolor="#bee3f8"];
+    "actions.dev_agent" [label="dev_agent ★", fillcolor="#bee3f8"];
+    "actions.file_controller" [label="file_controller ★", fillcolor="#bee3f8"];
+    "actions.file_processor" [label="file_processor ★", fillcolor="#bee3f8"];
+    "actions.filesystem_agent" [label="filesystem_agent ★", fillcolor="#bee3f8"];
+    "actions.flight_finder" [label="flight_finder ★", fillcolor="#bee3f8"];
+    "actions.game_updater" [label="game_updater ★", fillcolor="#bee3f8"];
+    "actions.open_app" [label="open_app ★", fillcolor="#bee3f8"];
+    "actions.proactive" [label="proactive", fillcolor="#bee3f8"];
+    "actions.reminder" [label="reminder ★", fillcolor="#bee3f8"];
+    "actions.screen_processor" [label="screen_processor", fillcolor="#bee3f8"];
+    "actions.send_message" [label="send_message ★", fillcolor="#bee3f8"];
+    "actions.system_discovery" [label="system_discovery ★", fillcolor="#bee3f8"];
+    "actions.system_monitor" [label="system_monitor", fillcolor="#bee3f8"];
+    "actions.terminal_agent" [label="terminal_agent ★", fillcolor="#bee3f8"];
+    "actions.weather_report" [label="weather_report ★", fillcolor="#bee3f8"];
+    "actions.web_search" [label="web_search ★", fillcolor="#bee3f8"];
+    "actions.youtube_video" [label="youtube_video ★", fillcolor="#bee3f8"];
+  }
+  subgraph cluster_core {
+    label="CORE";
+    style=filled; color="#f7fafc";
+    "core" [label="core", fillcolor="#c6f6d5"];
+    "core.action_loader" [label="action_loader", fillcolor="#c6f6d5"];
+    "core.audio_devices" [label="audio_devices", fillcolor="#c6f6d5"];
+    "core.confirm" [label="confirm", fillcolor="#c6f6d5"];
+    "core.installer" [label="installer", fillcolor="#c6f6d5"];
+    "core.llm_client" [label="llm_client", fillcolor="#c6f6d5"];
+    "core.plugin_loader" [label="plugin_loader", fillcolor="#c6f6d5"];
+    "core.stt" [label="stt", fillcolor="#c6f6d5"];
+    "core.tts" [label="tts", fillcolor="#c6f6d5"];
+    "core.undo" [label="undo", fillcolor="#c6f6d5"];
+    "core.wake_word" [label="wake_word", fillcolor="#c6f6d5"];
+  }
+  subgraph cluster_memory {
+    label="MEMORY";
+    style=filled; color="#f7fafc";
+    "memory" [label="memory", fillcolor="#e9d8fd"];
+    "memory.config_manager" [label="config_manager", fillcolor="#e9d8fd"];
+    "memory.memory_manager" [label="memory_manager", fillcolor="#e9d8fd"];
+  }
+  subgraph cluster_config {
+    label="CONFIG";
+    style=filled; color="#f7fafc";
+    "config" [label="config", fillcolor="#feebc8"];
+  }
+  subgraph cluster_dashboard {
+    label="DASHBOARD";
+    style=filled; color="#f7fafc";
+    "dashboard" [label="dashboard", fillcolor="#b2f5ea"];
+    "dashboard.server" [label="server", fillcolor="#b2f5ea"];
+  }
+  subgraph cluster_plugins {
+    label="PLUGINS";
+    style=filled; color="#f7fafc";
+    "plugins" [label="plugins", fillcolor="#fbb6ce"];
+    "plugins._template" [label="_template", fillcolor="#fbb6ce"];
+  }
+  subgraph cluster_computer {
+    label="COMPUTER";
+    style=filled; color="#f7fafc";
+    "computer" [label="computer", fillcolor="#e2e8f0"];
+    "computer.core.capabilities" [label="capabilities", fillcolor="#e2e8f0"];
+    "computer.core.exceptions" [label="exceptions", fillcolor="#e2e8f0"];
+    "computer.core.filesystem" [label="filesystem", fillcolor="#e2e8f0"];
+    "computer.core.models" [label="models", fillcolor="#e2e8f0"];
+    "computer.core.provider" [label="provider", fillcolor="#e2e8f0"];
+    "computer.linux.provider" [label="provider", fillcolor="#e2e8f0"];
+    "computer.macos.provider" [label="provider", fillcolor="#e2e8f0"];
+    "computer.windows.app_discovery" [label="app_discovery", fillcolor="#e2e8f0"];
+    "computer.windows.filesystem" [label="filesystem", fillcolor="#e2e8f0"];
+    "computer.windows.process_manager" [label="process_manager", fillcolor="#e2e8f0"];
+    "computer.windows.provider" [label="provider", fillcolor="#e2e8f0"];
+    "computer.windows.ui_automation" [label="ui_automation", fillcolor="#e2e8f0"];
+    "computer.windows.window_manager" [label="window_manager", fillcolor="#e2e8f0"];
+  }
+  subgraph cluster_tests {
+    label="TESTS";
+    style=filled; color="#f7fafc";
+    "tests" [label="tests", fillcolor="#edf2f7"];
+    "tests.test_agent_task" [label="test_agent_task", fillcolor="#edf2f7"];
+    "tests.test_app_discovery" [label="test_app_discovery", fillcolor="#edf2f7"];
+    "tests.test_archive_and_files" [label="test_archive_and_files", fillcolor="#edf2f7"];
+    "tests.test_browser_research" [label="test_browser_research", fillcolor="#edf2f7"];
+    "tests.test_computer_control" [label="test_computer_control", fillcolor="#edf2f7"];
+    "tests.test_computer_provider" [label="test_computer_provider", fillcolor="#edf2f7"];
+    "tests.test_evidence" [label="test_evidence", fillcolor="#edf2f7"];
+    "tests.test_filesystem" [label="test_filesystem", fillcolor="#edf2f7"];
+    "tests.test_greeting" [label="test_greeting", fillcolor="#edf2f7"];
+    "tests.test_recovery" [label="test_recovery", fillcolor="#edf2f7"];
+    "tests.test_terminal_agent" [label="test_terminal_agent", fillcolor="#edf2f7"];
+    "tests.test_turn_continuation" [label="test_turn_continuation", fillcolor="#edf2f7"];
+    "tests.test_universal_orchestration" [label="test_universal_orchestration", fillcolor="#edf2f7"];
+    "tests.test_web_research" [label="test_web_research", fillcolor="#edf2f7"];
+  }
+  "actions.agent_task" -> "actions.web_search";
+  "actions.agent_task" -> "actions.browser_control";
+  "actions.agent_task" -> "actions.terminal_agent";
+  "actions.agent_task" -> "actions.filesystem_agent";
+  "actions.agent_task" -> "actions.computer_control";
+  "actions.agent_task" -> "actions.system_discovery";
+  "actions.background_monitor" -> "memory.memory_manager";
+  "actions.background_monitor" -> "actions.web_search";
+  "actions.computer_control" -> "computer";
+  "actions.computer_settings" -> "core";
+  "actions.file_controller" -> "core";
+  "actions.filesystem_agent" -> "computer";
+  "actions.filesystem_agent" -> "computer.core.filesystem";
+  "actions.flight_finder" -> "config";
+  "actions.flight_finder" -> "actions.browser_control";
+  "actions.game_updater" -> "config";
+  "actions.proactive" -> "memory.memory_manager";
+  "actions.system_discovery" -> "computer";
+  "actions.terminal_agent" -> "computer";
+  "actions.youtube_video" -> "config";
+  "computer.core.provider" -> "computer.core.models";
+  "computer.core.provider" -> "computer.core.capabilities";
+  "computer.core.provider" -> "computer.core.exceptions";
+  "computer.core.provider" -> "computer.core.filesystem";
+  "computer.linux.provider" -> "computer.core.provider";
+  "computer.linux.provider" -> "computer.core.models";
+  "computer.linux.provider" -> "computer.core.filesystem";
+  "computer.linux.provider" -> "computer.core.capabilities";
+  "computer.macos.provider" -> "computer.core.provider";
+  "computer.macos.provider" -> "computer.core.models";
+  "computer.macos.provider" -> "computer.core.filesystem";
+  "computer.macos.provider" -> "computer.core.capabilities";
+  "computer.windows.app_discovery" -> "computer.core.models";
+  "computer.windows.filesystem" -> "computer.core.filesystem";
+  "computer.windows.process_manager" -> "computer.core.models";
+  "computer.windows.provider" -> "computer.core.provider";
+  "computer.windows.provider" -> "computer.core.models";
+  "computer.windows.provider" -> "computer.core.capabilities";
+  "computer.windows.provider" -> "computer.core.exceptions";
+  "computer.windows.provider" -> "computer.windows.window_manager";
+  "computer.windows.provider" -> "computer.windows.process_manager";
+  "computer.windows.provider" -> "computer.windows.ui_automation";
+  "computer.windows.provider" -> "computer.windows.app_discovery";
+  "computer.windows.provider" -> "computer.windows.filesystem";
+  "computer.windows.ui_automation" -> "computer.core.exceptions";
+  "computer.windows.window_manager" -> "computer.core.models";
+  "core.plugin_loader" -> "memory";
+  "main" -> "ui";
+  "main" -> "memory.memory_manager";
+  "main" -> "actions.screen_processor";
+  "main" -> "actions.system_monitor";
+  "main" -> "actions.proactive";
+  "main" -> "actions.background_monitor";
+  "main" -> "actions.web_search";
+  "main" -> "memory";
+  "main" -> "core";
+  "main" -> "dashboard.server";
+  "tests.test_agent_task" -> "actions.agent_task";
+  "tests.test_app_discovery" -> "computer.core.models";
+  "tests.test_app_discovery" -> "computer";
+  "tests.test_archive_and_files" -> "actions.filesystem_agent";
+  "tests.test_archive_and_files" -> "computer.windows.filesystem";
+  "tests.test_browser_research" -> "actions.browser_control";
+  "tests.test_computer_control" -> "computer.core.models";
+  "tests.test_computer_control" -> "computer.windows.window_manager";
+  "tests.test_computer_control" -> "computer.windows.ui_automation";
+  "tests.test_computer_control" -> "actions.computer_control";
+  "tests.test_computer_provider" -> "computer";
+  "tests.test_computer_provider" -> "computer.windows.provider";
+  "tests.test_computer_provider" -> "computer.macos.provider";
+  "tests.test_computer_provider" -> "computer.linux.provider";
+  "tests.test_evidence" -> "actions.agent_task";
+  "tests.test_filesystem" -> "computer.windows.filesystem";
+  "tests.test_recovery" -> "actions.agent_task";
+  "tests.test_terminal_agent" -> "actions.terminal_agent";
+  "tests.test_turn_continuation" -> "actions.agent_task";
+  "tests.test_universal_orchestration" -> "actions.agent_task";
+  "tests.test_web_research" -> "actions.web_search";
+  "ui" -> "memory";
+  "ui" -> "core";
+  "ui" -> "memory.memory_manager";
+  "ui" -> "core.confirm";
+}

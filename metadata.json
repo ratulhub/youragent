@@ -1,0 +1,6 @@
+{
+  "name": "DeepSeek Harness",
+  "description": "Open-source agent harness developed by DeepSeek AI with an everything-is-a-plugin architecture powered by Cordis and a full Web UI.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
