@@ -1,0 +1,21 @@
+[
+  {
+    "id": "sess-1796558858831-dze7",
+    "title": "Main Workspace",
+    "createdAt": "2026-12-06T12:07:38.831Z",
+    "updatedAt": "2026-12-06T12:07:38.831Z",
+    "cwd": ".",
+    "history": [],
+    "journal": [
+      {
+        "id": "j-1796558858831",
+        "kind": "sys",
+        "tag": "Your-Agent",
+        "text": "Unified Trisha × DeepSeek Harness runtime ready — voice, tools, sessions, sub-agents, jobs & memory online.",
+        "timestamp": "2026-12-06T12:07:38.831Z"
+      }
+    ],
+    "todos": [],
+    "checkpoints": []
+  }
+]

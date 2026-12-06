@@ -12,7 +12,7 @@ import {
   listDeepSeekHarnessPackages,
   listTrishaActions,
   type AgentEvent,
-  type TrishaSettings,
+  type AgentSettings,
 } from './unified-agent.ts';
 
 const PUBLIC_HOST = '0.0.0.0';
@@ -26,6 +26,7 @@ const DSH_BIN = path.join(ROOT_DIR, 'node_modules', '@deepseek-ai', 'dsh', 'lib'
 const TRISHA_DIR = path.join(ROOT_DIR, 'trisha-agent');
 const TRISHA_INDEX_PATH = path.join(TRISHA_DIR, 'web_ui', 'index.html');
 const TRISHA_BRIDGE_PATH = path.join(ROOT_DIR, 'public', 'trisha-bridge.js');
+const YOUR_AGENT_CSS_PATH = path.join(ROOT_DIR, 'public', 'your-agent.css');
 
 const GEMINI_PROVIDER_ENTRY = `- id: llm-pi-ai
   name: "@deepseek-ai/dsh-llm-pi-ai"
@@ -185,7 +186,7 @@ function startDshWeb(): Promise<DshSession> {
               clearTimeout(timeout);
               activeSession = session;
               settled = true;
-              console.log(`DeepSeek Harness ready on http://${PUBLIC_HOST}:${PUBLIC_PORT}/dsh/`);
+              console.log(`DeepSeek Harness backend ready on http://${PUBLIC_HOST}:${PUBLIC_PORT}/dsh/`);
               resolve(session);
             })
             .catch((err: unknown) => {
@@ -302,12 +303,16 @@ function mimeTypeForFile(filePath: string): string {
   }
 }
 
-function serveTrishaIndex(res: ServerResponse): void {
+function serveYourAgentIndex(res: ServerResponse): void {
   try {
     let html = fs.readFileSync(TRISHA_INDEX_PATH, 'utf8');
     // Remove desktop QtWebChannel script so browser loads cleanly with zero errors
     html = html.replace(/<script\s+src="qrc:\/\/\/qtwebchannel\/qwebchannel\.js"><\/script>\s*/i, '');
-    html = html.replace(/<title>.*?<\/title>/i, '<title>TRISHA × DeepSeek Harness</title>');
+    html = html.replace(/<title>.*?<\/title>/i, '<title>Your-Agent</title>');
+    html = html.replace(
+      /<\/head>/i,
+      '<link rel="stylesheet" href="/your-agent.css">\n</head>',
+    );
     html = html.replace(/<\/body>/i, '<script src="/trisha-bridge.js" defer></script>\n</body>');
 
     res.writeHead(200, {
@@ -317,7 +322,7 @@ function serveTrishaIndex(res: ServerResponse): void {
     res.end(html);
   } catch (err) {
     res.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' });
-    res.end(`Failed to load Trisha UI: ${err instanceof Error ? err.message : String(err)}`);
+    res.end(`Failed to load Your-Agent UI: ${err instanceof Error ? err.message : String(err)}`);
   }
 }
 
@@ -376,18 +381,23 @@ function handleSseStream(req: IncomingMessage, res: ServerResponse): void {
   });
 }
 
-async function handleTrishaRoutes(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
+async function handleUnifiedRoutes(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
   const method = (req.method ?? 'GET').toUpperCase();
   const parsedUrl = new URL(req.url ?? '/', `http://${UPSTREAM_HOST}:${PUBLIC_PORT}`);
   const pathname = parsedUrl.pathname;
 
   if (method === 'GET' && pathname === '/') {
-    serveTrishaIndex(res);
+    serveYourAgentIndex(res);
     return true;
   }
 
   if (method === 'GET' && pathname === '/trisha-bridge.js') {
     serveStaticFile(res, TRISHA_BRIDGE_PATH);
+    return true;
+  }
+
+  if (method === 'GET' && pathname === '/your-agent.css') {
+    serveStaticFile(res, YOUR_AGENT_CSS_PATH);
     return true;
   }
 
@@ -400,6 +410,12 @@ async function handleTrishaRoutes(req: IncomingMessage, res: ServerResponse): Pr
       return true;
     }
     serveStaticFile(res, resolved);
+    return true;
+  }
+
+  // Unified Bootstrap & SSE
+  if (method === 'GET' && pathname === '/trisha/api/bootstrap') {
+    sendJson(res, 200, agentEngine.getBootstrapState());
     return true;
   }
 
@@ -420,15 +436,15 @@ async function handleTrishaRoutes(req: IncomingMessage, res: ServerResponse): Pr
 
   if (method === 'POST' && pathname === '/trisha/api/settings') {
     try {
-      const patch = await readJsonBody<Partial<TrishaSettings>>(req, 64 * 1024);
-      const updated = agentEngine.updateSettings(patch);
-      sendJson(res, 200, updated);
+      const patch = await readJsonBody<Partial<AgentSettings>>(req, 64 * 1024);
+      sendJson(res, 200, agentEngine.updateSettings(patch));
     } catch (err) {
       sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
     }
     return true;
   }
 
+  // Core Command, Interrupt, Morning Brief, Plan Approval, Tool Approvals
   if (method === 'POST' && pathname === '/trisha/api/command') {
     try {
       const body = await readJsonBody<{ text?: string }>(req, 256 * 1024);
@@ -461,6 +477,332 @@ async function handleTrishaRoutes(req: IncomingMessage, res: ServerResponse): Pr
     return true;
   }
 
+  if (method === 'POST' && pathname === '/trisha/api/plan/approve') {
+    try {
+      const result = await agentEngine.approvePlanAndExecute();
+      sendJson(res, 200, { ok: true, ...result });
+    } catch (err) {
+      sendJson(res, 500, { error: err instanceof Error ? err.message : String(err) });
+    }
+    return true;
+  }
+
+  if (method === 'POST' && pathname.startsWith('/trisha/api/approvals/')) {
+    const id = decodeURIComponent(pathname.slice('/trisha/api/approvals/'.length));
+    try {
+      const body = await readJsonBody<{ decision?: 'allow_once' | 'allow_session' | 'deny' }>(req, 16 * 1024);
+      const decision =
+        body.decision === 'allow_once' || body.decision === 'allow_session' ? body.decision : 'deny';
+      const ok = agentEngine.resolveApproval(id, decision);
+      sendJson(res, ok ? 200 : 404, { ok, decision });
+    } catch (err) {
+      sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
+    }
+    return true;
+  }
+
+  // Sessions & Checkpoints (DeepSeek Harness)
+  if (method === 'GET' && pathname === '/trisha/api/sessions') {
+    sendJson(res, 200, { sessions: agentEngine.listSessionsSummary() });
+    return true;
+  }
+
+  if (method === 'POST' && pathname === '/trisha/api/sessions') {
+    try {
+      const body = await readJsonBody<{ title?: string }>(req, 16 * 1024);
+      const sess = agentEngine.createSession(body.title);
+      sendJson(res, 200, { ok: true, sessionId: sess.id });
+    } catch (err) {
+      sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
+    }
+    return true;
+  }
+
+  if (method === 'POST' && pathname === '/trisha/api/sessions/switch') {
+    try {
+      const body = await readJsonBody<{ sessionId?: string }>(req, 16 * 1024);
+      if (!body.sessionId) throw new Error('sessionId is required');
+      agentEngine.switchSession(body.sessionId);
+      sendJson(res, 200, agentEngine.getBootstrapState());
+    } catch (err) {
+      sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
+    }
+    return true;
+  }
+
+  if (method === 'POST' && pathname === '/trisha/api/sessions/fork') {
+    try {
+      const body = await readJsonBody<{ title?: string }>(req, 16 * 1024);
+      const forked = agentEngine.forkActiveSession(body.title);
+      sendJson(res, 200, { ok: true, sessionId: forked.id });
+    } catch (err) {
+      sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
+    }
+    return true;
+  }
+
+  if (method === 'DELETE' && pathname.startsWith('/trisha/api/sessions/')) {
+    const id = decodeURIComponent(pathname.slice('/trisha/api/sessions/'.length));
+    try {
+      agentEngine.deleteSession(id);
+      sendJson(res, 200, { ok: true });
+    } catch (err) {
+      sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
+    }
+    return true;
+  }
+
+  if (method === 'GET' && pathname === '/trisha/api/sessions/export') {
+    try {
+      const md = agentEngine.exportSession(parsedUrl.searchParams.get('id') ?? undefined);
+      res.writeHead(200, {
+        'content-type': 'text/markdown; charset=utf-8',
+        'content-disposition': 'attachment; filename="your-agent-session.md"',
+      });
+      res.end(md);
+    } catch (err) {
+      sendJson(res, 404, { error: err instanceof Error ? err.message : String(err) });
+    }
+    return true;
+  }
+
+  if (method === 'POST' && pathname === '/trisha/api/checkpoints') {
+    try {
+      const body = await readJsonBody<{ label?: string }>(req, 16 * 1024);
+      const cp = agentEngine.createCheckpoint(body.label || 'Manual Checkpoint');
+      sendJson(res, 200, { ok: true, checkpoint: { id: cp.id, label: cp.label, createdAt: cp.createdAt } });
+    } catch (err) {
+      sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
+    }
+    return true;
+  }
+
+  if (method === 'POST' && pathname === '/trisha/api/checkpoints/restore') {
+    try {
+      const body = await readJsonBody<{ checkpointId?: string }>(req, 16 * 1024);
+      if (!body.checkpointId) throw new Error('checkpointId is required');
+      const result = agentEngine.restoreCheckpoint(body.checkpointId);
+      sendJson(res, 200, { ok: true, ...result });
+    } catch (err) {
+      sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
+    }
+    return true;
+  }
+
+  // Todos & Quick Undo
+  if (method === 'POST' && pathname === '/trisha/api/todos/toggle') {
+    try {
+      const body = await readJsonBody<{ id?: string }>(req, 16 * 1024);
+      if (!body.id) throw new Error('id is required');
+      sendJson(res, 200, { items: agentEngine.toggleTodoItem(body.id) });
+    } catch (err) {
+      sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
+    }
+    return true;
+  }
+
+  if (method === 'POST' && pathname === '/trisha/api/undo') {
+    try {
+      const resData = await agentEngine.runCommand('/undo');
+      sendJson(res, 200, { ok: true, ...resData });
+    } catch (err) {
+      sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
+    }
+    return true;
+  }
+
+  // Background Jobs (DeepSeek Harness)
+  if (method === 'GET' && pathname === '/trisha/api/jobs') {
+    sendJson(res, 200, { jobs: agentEngine.listJobs() });
+    return true;
+  }
+
+  if (method === 'POST' && pathname === '/trisha/api/jobs') {
+    try {
+      const body = await readJsonBody<{ command?: string; cwd?: string }>(req, 32 * 1024);
+      if (!body.command?.trim()) throw new Error('command is required');
+      const job = agentEngine.startBackgroundJob(body.command.trim(), body.cwd);
+      sendJson(res, 200, { ok: true, job });
+    } catch (err) {
+      sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
+    }
+    return true;
+  }
+
+  if (method === 'POST' && pathname === '/trisha/api/jobs/stop') {
+    try {
+      const body = await readJsonBody<{ jobId?: string }>(req, 16 * 1024);
+      if (!body.jobId) throw new Error('jobId is required');
+      const job = agentEngine.stopBackgroundJob(body.jobId);
+      sendJson(res, 200, { ok: true, job });
+    } catch (err) {
+      sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
+    }
+    return true;
+  }
+
+  // Sub-Agents (DeepSeek Harness)
+  if (method === 'GET' && pathname === '/trisha/api/subagents') {
+    sendJson(res, 200, { subagents: agentEngine.listSubAgents() });
+    return true;
+  }
+
+  if (method === 'POST' && pathname === '/trisha/api/subagents') {
+    try {
+      const body = await readJsonBody<{ role?: string; task?: string }>(req, 64 * 1024);
+      if (!body.task?.trim()) throw new Error('task is required');
+      const run = await agentEngine.runSubAgent(body.role || 'Specialist', body.task.trim());
+      sendJson(res, 200, { ok: true, run });
+    } catch (err) {
+      sendJson(res, 500, { error: err instanceof Error ? err.message : String(err) });
+    }
+    return true;
+  }
+
+  // Smart Reminders & Background Topic Monitors (Trisha)
+  if (method === 'GET' && pathname === '/trisha/api/reminders') {
+    sendJson(res, 200, { reminders: agentEngine.listReminders() });
+    return true;
+  }
+
+  if (method === 'POST' && pathname === '/trisha/api/reminders') {
+    try {
+      const body = await readJsonBody<{ text?: string; inMinutes?: number; dueAt?: string }>(req, 16 * 1024);
+      if (!body.text?.trim()) throw new Error('text is required');
+      const reminder = agentEngine.addReminder(body.text, body.dueAt, body.inMinutes);
+      sendJson(res, 200, { ok: true, reminder });
+    } catch (err) {
+      sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
+    }
+    return true;
+  }
+
+  if (method === 'POST' && pathname === '/trisha/api/reminders/toggle') {
+    try {
+      const body = await readJsonBody<{ id?: string }>(req, 16 * 1024);
+      if (!body.id) throw new Error('id is required');
+      sendJson(res, 200, { reminders: agentEngine.completeReminder(body.id) });
+    } catch (err) {
+      sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
+    }
+    return true;
+  }
+
+  if (method === 'DELETE' && pathname.startsWith('/trisha/api/reminders/')) {
+    const id = decodeURIComponent(pathname.slice('/trisha/api/reminders/'.length));
+    sendJson(res, 200, { reminders: agentEngine.deleteReminder(id) });
+    return true;
+  }
+
+  if (method === 'GET' && pathname === '/trisha/api/monitors') {
+    sendJson(res, 200, { monitors: agentEngine.listMonitors() });
+    return true;
+  }
+
+  if (method === 'POST' && pathname === '/trisha/api/monitors') {
+    try {
+      const body = await readJsonBody<{ topic?: string }>(req, 16 * 1024);
+      if (!body.topic?.trim()) throw new Error('topic is required');
+      sendJson(res, 200, { ok: true, monitor: agentEngine.addMonitor(body.topic) });
+    } catch (err) {
+      sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
+    }
+    return true;
+  }
+
+  if (method === 'POST' && pathname === '/trisha/api/monitors/check') {
+    try {
+      const body = await readJsonBody<{ id?: string }>(req, 16 * 1024);
+      if (!body.id) throw new Error('id is required');
+      const monitor = await agentEngine.checkMonitor(body.id);
+      sendJson(res, 200, { ok: true, monitor });
+    } catch (err) {
+      sendJson(res, 500, { error: err instanceof Error ? err.message : String(err) });
+    }
+    return true;
+  }
+
+  if (method === 'DELETE' && pathname.startsWith('/trisha/api/monitors/')) {
+    const id = decodeURIComponent(pathname.slice('/trisha/api/monitors/'.length));
+    sendJson(res, 200, { monitors: agentEngine.deleteMonitor(id) });
+    return true;
+  }
+
+  // Clipboard Intelligence (Trisha)
+  if (method === 'POST' && pathname === '/trisha/api/clipboard') {
+    try {
+      const body = await readJsonBody<{
+        text?: string;
+        action?: 'summarise' | 'translate' | 'explain' | 'fix' | 'custom';
+        instruction?: string;
+      }>(req, 256 * 1024);
+      if (!body.text?.trim()) throw new Error('text is required');
+      const output = await agentEngine.runClipboardIntelligence(
+        body.text,
+        body.action ?? 'summarise',
+        body.instruction,
+      );
+      sendJson(res, 200, { ok: true, output });
+    } catch (err) {
+      sendJson(res, 500, { error: err instanceof Error ? err.message : String(err) });
+    }
+    return true;
+  }
+
+  // Persistent Memory CRUD
+  if (method === 'GET' && pathname === '/trisha/api/memory') {
+    sendJson(res, 200, agentEngine.getMemory());
+    return true;
+  }
+
+  if (method === 'POST' && pathname === '/trisha/api/memory') {
+    try {
+      const body = await readJsonBody<{ category?: string; key?: string; value?: string }>(req, 32 * 1024);
+      if (!body.key?.trim()) throw new Error('key is required');
+      const memory = agentEngine.setMemoryEntry(body.category || 'notes', body.key, body.value || '');
+      sendJson(res, 200, { ok: true, memory });
+    } catch (err) {
+      sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
+    }
+    return true;
+  }
+
+  if (method === 'DELETE' && pathname === '/trisha/api/memory') {
+    try {
+      const body = await readJsonBody<{ category?: string; key?: string }>(req, 16 * 1024);
+      if (!body.category || !body.key) throw new Error('category and key are required');
+      const memory = agentEngine.deleteMemoryEntry(body.category, body.key);
+      sendJson(res, 200, { ok: true, memory });
+    } catch (err) {
+      sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
+    }
+    return true;
+  }
+
+  // Skills & Plugins
+  if (method === 'GET' && pathname === '/trisha/api/skills') {
+    sendJson(res, 200, {
+      skills: agentEngine.listSkills(),
+      trishaActions: listTrishaActions(),
+      deepseekPackages: listDeepSeekHarnessPackages(),
+      dshOnline: Boolean(activeSession),
+    });
+    return true;
+  }
+
+  if (method === 'POST' && pathname === '/trisha/api/skills') {
+    try {
+      const body = await readJsonBody<{ name?: string; description?: string; content?: string }>(req, 64 * 1024);
+      if (!body.name?.trim() || !body.content?.trim()) throw new Error('name and content are required');
+      const skill = agentEngine.saveSkill(body.name, body.description || body.name, body.content);
+      sendJson(res, 200, { ok: true, skill });
+    } catch (err) {
+      sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
+    }
+    return true;
+  }
+
+  // Uploads
   if (method === 'POST' && pathname === '/trisha/api/upload') {
     try {
       const body = await readJsonBody<{ name?: string; mimeType?: string; dataBase64?: string }>(
@@ -485,8 +827,10 @@ async function handleTrishaRoutes(req: IncomingMessage, res: ServerResponse): Pr
     return true;
   }
 
-  if (method === 'GET' && pathname === '/trisha/api/memory') {
-    sendJson(res, 200, agentEngine.getMemory());
+  if (method === 'DELETE' && pathname.startsWith('/trisha/api/upload/')) {
+    const id = decodeURIComponent(pathname.slice('/trisha/api/upload/'.length));
+    agentEngine.removeUpload(id);
+    sendJson(res, 200, { ok: true });
     return true;
   }
 
@@ -494,6 +838,7 @@ async function handleTrishaRoutes(req: IncomingMessage, res: ServerResponse): Pr
     sendJson(res, 200, {
       trishaActions: listTrishaActions(),
       deepseekPackages: listDeepSeekHarnessPackages(),
+      skills: agentEngine.listSkills(),
       dshOnline: Boolean(activeSession),
     });
     return true;
@@ -504,25 +849,28 @@ async function handleTrishaRoutes(req: IncomingMessage, res: ServerResponse): Pr
     const dshCount = listDeepSeekHarnessPackages().length;
     const settings = agentEngine.getSettings();
     const body = [
-      'UNIFIED MASTERCLASS AGENT · TRISHA × DEEPSEEK HARNESS',
+      'YOUR-AGENT — UNIFIED CAPABILITIES (TRISHA AGENT + DEEPSEEK HARNESS)',
       '',
-      '1. Executive HUD & Voice Interface (Trisha Agent)',
-      `   • Active Model: ${settings.model} (${settings.mode} mode)`,
-      '   • Live Web Speech dictation (Space / F8 / Center click) & optional TTS',
-      '   • Drag-and-drop multimodal analysis (Images, PDF, Audio, Code, Data)',
-      '   • Persistent Memory & Task Graph planning with file Undo stack',
+      'From Trisha Agent:',
+      '  • Reactive Voice HUD (Speech Recognition, optional TTS, Interrupt, Live Wave)',
+      '  • Real-Time Hardware Telemetry (CPU, RAM, Network, Processes, Uptime)',
+      '  • Persistent Categorized Memory & Morning Briefing Recaps',
+      '  • Smart Reminders (with live due alerts) & Background Topic Monitors',
+      '  • Multimodal File Drop (Images, PDF, Audio, Code, Docs) & Clipboard Intelligence',
+      `  • Preserved Trisha Modules: ${trishaCount} modules in ./trisha-agent/`,
       '',
-      '2. Live Tool Execution & Grounding (Gemini 4 Hybrid Tools)',
-      '   • Workspace Shell (terminal_exec), Filesystem Read/Write/Search, Undo',
-      '   • Real-time Google Search & URL Context verification',
-      '   • Live Linux System Telemetry & Morning Briefing',
+      'From DeepSeek Harness:',
+      '  • Multi-Session Management, Forking, Markdown Export & File Checkpoints',
+      '  • Plan Mode (read-only planning + Approve & Execute) & Permission Policies',
+      '  • Precision Patch Editor (str_replace_edit with live unified diffs) & Git Inspect',
+      '  • Persistent Shell Working Directory & Live Background Jobs Manager',
+      '  • Parallel Specialist Sub-Agents (Researcher, Coder, Reviewer, Architect)',
+      `  • Custom Markdown Skills & Live Cordis Runtime (${dshCount} @deepseek-ai packages)`,
       '',
-      '3. Embedded DeepSeek Harness Studio (@deepseek-ai/dsh)',
-      `   • Status: ${activeSession ? 'ONLINE at /dsh/' : 'STARTING'} (${dshCount} Cordis packages)`,
-      `   • Preserved Trisha Repository: ./trisha-agent/ (${trishaCount} autonomous modules)`,
-      '   • Click "Harness → Studio" (left panel) or open the Controls menu to launch the full DeepSeek Harness workbench anytime.',
+      `Active Configuration: ${settings.model} · ${settings.mode} · Policy: ${settings.permissionPolicy} · Preset: ${settings.preset}`,
+      'Slash Commands: /plan, /auto, /subagent <Role>: <task>, /job <cmd>, /checkpoint <label>, /remind <text>, /watch <topic>, /brief, /undo',
     ].join('\n');
-    sendJson(res, 200, { title: 'Trisha × DeepSeek Harness Capabilities', body });
+    sendJson(res, 200, { title: 'Your-Agent Capabilities', body });
     return true;
   }
 
@@ -594,7 +942,6 @@ function sanitizeResponseHeaders(upstreamHeaders: IncomingHttpHeaders): Record<s
     if (value === undefined) continue;
     const lower = key.toLowerCase();
 
-    // Allow embedding inside Trisha overlay & AI Studio preview iframe
     if (lower === 'x-frame-options') continue;
     if (lower === 'content-security-policy') {
       const stripFrameAncestors = (csp: string) =>
@@ -614,7 +961,7 @@ function sanitizeResponseHeaders(upstreamHeaders: IncomingHttpHeaders): Record<s
 }
 
 async function handleHttpRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  const handled = await handleTrishaRoutes(req, res);
+  const handled = await handleUnifiedRoutes(req, res);
   if (handled) return;
 
   let session: DshSession;
@@ -715,6 +1062,7 @@ function shutdown(): void {
   if (shuttingDown) return;
   shuttingDown = true;
   clearInterval(metricsInterval);
+  agentEngine.dispose();
   server.close();
   if (childProcess && !childProcess.killed) {
     childProcess.kill('SIGTERM');
@@ -728,7 +1076,7 @@ process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
 
 server.listen(PUBLIC_PORT, PUBLIC_HOST, () => {
-  console.log(`Unified Trisha × DeepSeek Harness server listening on http://${PUBLIC_HOST}:${PUBLIC_PORT}`);
+  console.log(`Your-Agent server listening on http://${PUBLIC_HOST}:${PUBLIC_PORT}`);
   void startDshWeb().catch((err: unknown) => {
     console.error('DeepSeek Harness startup error:', err);
   });
